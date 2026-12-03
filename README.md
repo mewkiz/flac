@@ -22,6 +22,9 @@ Documentation provided by GoDoc.
 
 ## Changes
 
+* Version 1.0.15 (TBA)
+    - Reject out-of-order and duplicate seek points in SeekTable (see [#83](https://github.com/mewkiz/flac/pull/83). Thanks to [Amal Saidov](https://github.com/amalsaidov).
+
 * Version 1.0.14 (2026-08-19)
     - Make parsing more robust against corrupt/malicious FLAC files (see [#77](https://github.com/mewkiz/flac/pull/77) and [#81](https://github.com/mewkiz/flac/pull/81)). Thanks to [Alex Svetkin](https://github.com/whisk) and [Chris Southerland](https://github.com/ChrisJr404).
 
