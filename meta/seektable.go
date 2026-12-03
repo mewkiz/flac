@@ -30,6 +30,7 @@ func (block *Block) parseSeekTable() error {
 	table := &SeekTable{Points: make([]SeekPoint, n)}
 	block.Body = table
 	var prev uint64
+	var havePrev bool
 	for i := range table.Points {
 		point := &table.Points[i]
 		err := binary.Read(block.lr, binary.BigEndian, point)
@@ -40,7 +41,10 @@ func (block *Block) parseSeekTable() error {
 		// number. Each seek point must have a unique sample number, except for
 		// placeholder points.
 		sampleNum := point.SampleNum
-		if i != 0 && sampleNum != PlaceholderPoint {
+		if sampleNum == PlaceholderPoint {
+			continue
+		}
+		if havePrev {
 			switch {
 			case sampleNum < prev:
 				return fmt.Errorf("meta.Block.parseSeekTable: invalid seek point order; sample number (%d) < prev (%d)", sampleNum, prev)
@@ -48,6 +52,7 @@ func (block *Block) parseSeekTable() error {
 				return fmt.Errorf("meta.Block.parseSeekTable: duplicate seek point with sample number (%d)", sampleNum)
 			}
 		}
+		prev, havePrev = sampleNum, true
 	}
 	return nil
 }

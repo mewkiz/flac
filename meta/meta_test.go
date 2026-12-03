@@ -2,6 +2,7 @@ package meta_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"io/ioutil"
 	"reflect"
@@ -307,5 +308,48 @@ func TestVorbisCommentTooManyTagsOOM(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+// seekTableInput returns a FLAC metadata block (type 3, last) holding a seek
+// table with one point per given sample number.
+func seekTableInput(sampleNums ...uint64) []byte {
+	n := 18 * len(sampleNums)
+	buf := []byte{0x83, byte(n >> 16), byte(n >> 8), byte(n)}
+	for _, sampleNum := range sampleNums {
+		point := make([]byte, 18)
+		binary.BigEndian.PutUint64(point, sampleNum)
+		buf = append(buf, point...)
+	}
+	return buf
+}
+
+func TestParseSeekTableOrder(t *testing.T) {
+	const placeholder = meta.PlaceholderPoint
+	golden := []struct {
+		name       string
+		sampleNums []uint64
+		wantErr    bool
+	}{
+		{"ascending", []uint64{0, 4096, 8192}, false},
+		{"ascending with trailing placeholders", []uint64{0, 4096, placeholder, placeholder}, false},
+		{"first point not zero", []uint64{4096, 8192}, false},
+		{"only placeholders", []uint64{placeholder, placeholder}, false},
+		{"descending", []uint64{8192, 4096}, true},
+		{"descending after ascending", []uint64{0, 8192, 4096}, true},
+		{"duplicate", []uint64{4096, 4096}, true},
+		{"duplicate non-zero after ascending", []uint64{0, 4096, 4096}, true},
+		{"duplicate zero", []uint64{0, 0}, true},
+	}
+	for _, g := range golden {
+		t.Run(g.name, func(t *testing.T) {
+			_, err := meta.Parse(bytes.NewReader(seekTableInput(g.sampleNums...)))
+			if g.wantErr && err == nil {
+				t.Fatal("expected error for invalid seek table, got nil")
+			}
+			if !g.wantErr && err != nil {
+				t.Fatalf("unexpected error for valid seek table: %v", err)
+			}
+		})
 	}
 }
