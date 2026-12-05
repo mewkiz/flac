@@ -50,7 +50,8 @@ func TestSeek(t *testing.T) {
 		{seek: 100, expected: 0},
 		{seek: 8192, expected: 8192},
 		{seek: 8191, expected: 4096},
-		//{seek: 40960 + 2723 - 1, expected: 40960}, // last sample // TODO: re-enable when it works. See https://github.com/mewkiz/flac/pull/73
+		{seek: 40960, expected: 40960},
+		{seek: 40960 + 2723 - 1, expected: 40960}, // last sample
 		{seek: 40960 + 2723, expected: 0, err: "unable to seek to sample number 43683"}, // one after last sample
 	}
 
@@ -78,6 +79,52 @@ func TestSeek(t *testing.T) {
 			}
 		})
 
+	}
+}
+
+func TestSeekWithEmbeddedSeekTable(t *testing.T) {
+	// meta/testdata/input-SCPAP.flac has an embedded SEEKTABLE with a shorter
+	// last frame and trailing placeholder entries:
+	//   {SampleNum:0 Offset:0 NSamples:4608}
+	//   {SampleNum:4608 Offset:14 NSamples:1272}
+	//   {SampleNum:0xffffffffffffffff Offset:0 NSamples:0} ...
+	f, err := os.Open("meta/testdata/input-SCPAP.flac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+
+	stream, err := flac.NewSeek(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testCases := []struct {
+		seek          uint64
+		wantSampleNum uint64
+		wantBlockSize uint16
+	}{
+		{seek: 0, wantSampleNum: 0, wantBlockSize: 4608},
+		{seek: 4607, wantSampleNum: 0, wantBlockSize: 4608},
+		{seek: 4608, wantSampleNum: 4608, wantBlockSize: 1272},
+		{seek: 4608 + 1272 - 1, wantSampleNum: 4608, wantBlockSize: 1272},
+	}
+
+	for _, tc := range testCases {
+		got, err := stream.Seek(tc.seek)
+		if err != nil {
+			t.Fatalf("Seek(%d): unexpected error: %v", tc.seek, err)
+		}
+		if got != tc.wantSampleNum {
+			t.Fatalf("Seek(%d) = %d; want %d", tc.seek, got, tc.wantSampleNum)
+		}
+		fr, err := stream.ParseNext()
+		if err != nil {
+			t.Fatalf("ParseNext after Seek(%d): %v", tc.seek, err)
+		}
+		if fr.BlockSize != tc.wantBlockSize {
+			t.Fatalf("ParseNext after Seek(%d): BlockSize = %d; want %d", tc.seek, fr.BlockSize, tc.wantBlockSize)
+		}
 	}
 }
 
