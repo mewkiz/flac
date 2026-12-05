@@ -675,6 +675,11 @@ func (frame *Frame) Decorrelate() {
 }
 
 // SampleNumber returns the first sample number contained within the frame.
+//
+// Note: For fixed-blocksize streams, the final frame may have a shorter block
+// size than earlier frames; because a standalone Frame does not know the
+// stream's nominal block size, SampleNumber cannot compute the true starting
+// sample number for such a shortened final frame.
 func (frame *Frame) SampleNumber() uint64 {
 	if frame.HasFixedBlockSize {
 		return frame.Num * uint64(frame.BlockSize)

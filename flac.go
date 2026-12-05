@@ -335,6 +335,7 @@ func (stream *Stream) Seek(sampleNum uint64) (uint64, error) {
 	if _, err := rs.Seek(stream.dataStart+int64(point.Offset), io.SeekStart); err != nil {
 		return 0, err
 	}
+	curSample := point.SampleNum
 	for {
 		// Record seek offset to start of frame.
 		offset, err := rs.Seek(0, io.SeekCurrent)
@@ -345,12 +346,13 @@ func (stream *Stream) Seek(sampleNum uint64) (uint64, error) {
 		if err != nil {
 			return 0, err
 		}
-		if frame.SampleNumber()+uint64(frame.BlockSize) > sampleNum {
+		if curSample+uint64(frame.BlockSize) > sampleNum {
 			// Restore seek offset to the start of the frame containing the
 			// specified sample number.
 			_, err := rs.Seek(offset, io.SeekStart)
-			return frame.SampleNumber(), err
+			return curSample, err
 		}
+		curSample += uint64(frame.BlockSize)
 	}
 }
 
@@ -360,15 +362,21 @@ func (stream *Stream) Seek(sampleNum uint64) (uint64, error) {
 // seek table and returns the last seek point containing the sample number. If
 // no seek point contains the sample number, the last seek point preceding the
 // sample number is returned. If the sample number is lower than the first seek
-// point, the first seek point is returned.
+// point, a seek point at the beginning of the stream is returned.
 func (stream *Stream) searchFromStart(sampleNum uint64) (meta.SeekPoint, error) {
 	if len(stream.seekTable.Points) == 0 {
 		return meta.SeekPoint{}, ErrNoSeektable
 	}
-	prev := stream.seekTable.Points[0]
+	prev := meta.SeekPoint{}
 	for _, p := range stream.seekTable.Points {
-		if p.SampleNum+uint64(p.NSamples) >= sampleNum {
+		if p.SampleNum == meta.PlaceholderPoint {
+			continue
+		}
+		if p.SampleNum > sampleNum {
 			return prev, nil
+		}
+		if p.SampleNum+uint64(p.NSamples) > sampleNum {
+			return p, nil
 		}
 		prev = p
 	}
