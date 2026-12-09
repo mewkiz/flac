@@ -27,8 +27,18 @@ The following testcase sounds have been released into the [public domain].
 
 The following testcases were generated synthetically and are released into the [public domain]:
 
-* sine-176400.flac - 1 second, 176.4 kHz, 24-bit stereo sine (440 Hz left, 660 Hz right), made with `ffmpeg -f lavfi -i sine=...` and encoded with `flac -8`.
-* sine-24000.flac - 1 second, 24 kHz, 16-bit mono 440 Hz sine, made and encoded the same way.
+* sine-176400.flac - 1 second, 176.4 kHz, 24-bit stereo sine (440 Hz left, 660 Hz right).
+* sine-24000.flac - 1 second, 24 kHz, 16-bit mono 440 Hz sine.
+
+Generated with FFmpeg n9.1 and flac 1.5.0:
+
+```bash
+ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=176400:duration=1" -f lavfi -i "sine=frequency=660:sample_rate=176400:duration=1" -filter_complex amerge=inputs=2 -c:a pcm_s24le sine-176400.wav
+flac -8 -o sine-176400.flac sine-176400.wav
+
+ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=24000:duration=1" -c:a pcm_s16le sine-24000.wav
+flac -8 -o sine-24000.flac sine-24000.wav
+```
 
 [public domain]: https://creativecommons.org/publicdomain/zero/1.0/
 
