@@ -102,6 +102,8 @@ func TestDecode(t *testing.T) {
 		"testdata/257344.flac",
 		"testdata/8297-275156-0011.flac",
 		"testdata/love.flac",
+		"testdata/sine-176400.flac",
+		"testdata/sine-24000.flac",
 		// IETF test cases.
 		//
 		// ref: https://github.com/ietf-wg-cellar/flac-test-files/tree/main/subset
