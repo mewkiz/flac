@@ -38,6 +38,7 @@ var paths = []string{
 	"testdata/8297-275156-0011.flac", // prediction method 3 (FIR)
 	"testdata/love.flac",             // wasted bits
 	"testdata/sine-176400.flac",      // 176.4 kHz sample rate
+	"testdata/sine-24000.flac",       // 24 kHz sample rate
 	// test cases for prediction analysis.
 	//
 	// Run `testdata/convert_to_verbatim.sh` to generate these test files.

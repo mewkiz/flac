@@ -14,6 +14,7 @@ var golden = []struct {
 }{
 	{path: "../testdata/love.flac"},
 	{path: "../testdata/sine-176400.flac"},
+	{path: "../testdata/sine-24000.flac"},
 	{path: "../testdata/19875.flac"},
 	{path: "../testdata/44127.flac"},
 	{path: "../testdata/59996.flac"},

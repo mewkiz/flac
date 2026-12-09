@@ -25,9 +25,10 @@ The following testcase sounds have been released into the [public domain].
 
 *Note:* run `convert_to_verbatim.sh` to convert the above FLAC test files to verbatim encoding (used by the prediction analysis test case).
 
-The following testcase was generated synthetically and is released into the [public domain]:
+The following testcases were generated synthetically and are released into the [public domain]:
 
 * sine-176400.flac - 1 second, 176.4 kHz, 24-bit stereo sine (440 Hz left, 660 Hz right), made with `ffmpeg -f lavfi -i sine=...` and encoded with `flac -8`.
+* sine-24000.flac - 1 second, 24 kHz, 16-bit mono 440 Hz sine, made and encoded the same way.
 
 [public domain]: https://creativecommons.org/publicdomain/zero/1.0/
 
