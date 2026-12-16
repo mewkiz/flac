@@ -302,13 +302,25 @@ func (stream *Stream) Close() error {
 //
 // Call Frame.Parse to parse the audio samples of its subframes.
 func (stream *Stream) Next() (f *frame.Frame, err error) {
-	return frame.New(stream.r)
+	f, err = frame.New(stream.r)
+	if err != nil {
+		return f, err
+	}
+	// A sample size of 0 means that the frame header refers to StreamInfo.
+	if f.BitsPerSample == 0 {
+		f.BitsPerSample = stream.Info.BitsPerSample
+	}
+	return f, nil
 }
 
 // ParseNext parses the entire next frame including audio samples. It returns
 // io.EOF to signal a graceful end of FLAC stream.
 func (stream *Stream) ParseNext() (f *frame.Frame, err error) {
-	return frame.Parse(stream.r)
+	f, err = stream.Next()
+	if err != nil {
+		return f, err
+	}
+	return f, f.Parse()
 }
 
 // Seek seeks to the frame containing the given absolute sample number. The
