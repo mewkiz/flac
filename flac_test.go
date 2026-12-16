@@ -1,6 +1,7 @@
 package flac_test
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,36 @@ import (
 func TestSkipID3v2(t *testing.T) {
 	if _, err := flac.ParseFile("testdata/id3.flac"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestBitsPerSampleFromStreamInfo(t *testing.T) {
+	// 15 bits-per-sample stream with one left/side frame of 16 samples. The
+	// frame header uses sample size code 000 (get from StreamInfo).
+	data := []byte{
+		0x66, 0x4c, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22, 0x00, 0x10, 0x00, 0x10,
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a, 0xc4, 0x42, 0xe0, 0x00, 0x00,
+		0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		// Audio frame.
+		0xff, 0xf8, 0x69, 0x80, 0x00, 0x0f, 0x6a, 0x00, 0xa2, 0x40, 0x01, 0x83,
+		0x00, 0x69, 0x28,
+	}
+	stream, err := flac.Parse(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := stream.ParseNext()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.BitsPerSample != 15 {
+		t.Errorf("bits-per-sample mismatch; expected 15, got %d", f.BitsPerSample)
+	}
+	for i, want := range []int32{-12000, 4000} {
+		if got := f.Subframes[i].Samples[0]; got != want {
+			t.Errorf("sample mismatch in channel %d; expected %d, got %d", i, want, got)
+		}
 	}
 }
 
