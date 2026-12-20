@@ -3,6 +3,7 @@ package meta
 import (
 	"encoding/binary"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -43,6 +44,9 @@ func (block *Block) parseVorbisComment() (err error) {
 	}
 	if x > maxTags {
 		return fmt.Errorf("meta.Block.parseVorbisComment: %w, number of tags=%d", ErrDeclaredBlockTooBig, x)
+	}
+	if lr, ok := block.lr.(*io.LimitedReader); ok && int64(x)*4 > lr.N {
+		return io.ErrUnexpectedEOF
 	}
 	if x < 1 {
 		return nil
