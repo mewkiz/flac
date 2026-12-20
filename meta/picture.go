@@ -118,6 +118,9 @@ func (block *Block) parsePicture() error {
 	if x > maxPictureDataSize {
 		return fmt.Errorf("meta.parsePicture: %w, picture data size=%d", ErrDeclaredBlockTooBig, x)
 	}
+	if lr, ok := block.lr.(*io.LimitedReader); ok && int64(x) > lr.N {
+		return io.ErrUnexpectedEOF
+	}
 
 	// (data length) bytes: Data.
 	pic.Data = make([]byte, x)
