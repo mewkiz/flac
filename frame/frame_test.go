@@ -25,6 +25,8 @@ var golden = []struct {
 	{path: "../testdata/243749.flac"},
 	{path: "../testdata/256529.flac"},
 	{path: "../testdata/257344.flac"},
+	{path: "../testdata/32bit-left_side.flac"},
+	{path: "../testdata/32bit-mid_side.flac"},
 
 	// IETF test cases.
 	{path: "../testdata/flac-test-files/subset/01 - blocksize 4096.flac"},

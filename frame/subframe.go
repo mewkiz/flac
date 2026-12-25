@@ -23,6 +23,9 @@ type Subframe struct {
 	Samples []int32
 	// Number of audio samples in the subframe.
 	NSamples int
+	// Samples of a side channel with 33 bits-per-sample, the lower 32 bits of
+	// which are stored in Samples. Nil if the samples fit in Samples.
+	wide []int64
 }
 
 // parseSubframe reads and parses the header, and the audio samples of a
@@ -32,6 +35,10 @@ func (frame *Frame) parseSubframe(br *bits.Reader, bps uint) (subframe *Subframe
 	subframe = new(Subframe)
 	if err = subframe.parseHeader(br); err != nil {
 		return subframe, err
+	}
+	if bps > 32 {
+		// Side channel of a 32 bits-per-sample stream.
+		subframe.wide = make([]int64, 0, frame.BlockSize)
 	}
 	// Adjust bps of subframe for wasted bits-per-sample.
 	bps -= subframe.Wasted
@@ -53,6 +60,11 @@ func (frame *Frame) parseSubframe(br *bits.Reader, bps uint) (subframe *Subframe
 	// Left shift to account for wasted bits-per-sample.
 	for i, sample := range subframe.Samples {
 		subframe.Samples[i] = sample << subframe.Wasted
+	}
+	for i, sample := range subframe.wide {
+		sample <<= subframe.Wasted
+		subframe.wide[i] = sample
+		subframe.Samples[i] = int32(sample)
 	}
 	return subframe, err
 }
@@ -218,12 +230,27 @@ const (
 // signExtend interprets x as a signed n-bit integer value and sign extends it
 // to 32 bits.
 func signExtend(x uint64, n uint) int32 {
+	return int32(signExtend64(x, n))
+}
+
+// signExtend64 interprets x as a signed n-bit integer value and sign extends it
+// to 64 bits.
+func signExtend64(x uint64, n uint) int64 {
 	// x is signed if its most significant bit is set.
 	if x&(1<<(n-1)) != 0 {
 		// Sign extend x.
-		return int32(x | ^uint64(0)<<n)
+		return int64(x | ^uint64(0)<<n)
 	}
-	return int32(x)
+	return int64(x)
+}
+
+// appendSample appends the unencoded n-bit audio sample x to the subframe.
+func (subframe *Subframe) appendSample(x uint64, n uint) {
+	sample := signExtend64(x, n)
+	subframe.Samples = append(subframe.Samples, int32(sample))
+	if subframe.wide != nil {
+		subframe.wide = append(subframe.wide, sample)
+	}
 }
 
 // decodeConstant reads an unencoded audio sample of the subframe. Each sample
@@ -239,9 +266,8 @@ func (subframe *Subframe) decodeConstant(br *bits.Reader, bps uint) error {
 	}
 
 	// Each sample of the subframe has the same constant value.
-	sample := signExtend(x, bps)
 	for i := 0; i < subframe.NSamples; i++ {
-		subframe.Samples = append(subframe.Samples, sample)
+		subframe.appendSample(x, bps)
 	}
 
 	return nil
@@ -258,8 +284,7 @@ func (subframe *Subframe) decodeVerbatim(br *bits.Reader, bps uint) error {
 		if err != nil {
 			return unexpected(err)
 		}
-		sample := signExtend(x, bps)
-		subframe.Samples = append(subframe.Samples, sample)
+		subframe.appendSample(x, bps)
 	}
 	return nil
 }
@@ -293,8 +318,7 @@ func (subframe *Subframe) decodeFixed(br *bits.Reader, bps uint) error {
 		if err != nil {
 			return unexpected(err)
 		}
-		sample := signExtend(x, bps)
-		subframe.Samples = append(subframe.Samples, sample)
+		subframe.appendSample(x, bps)
 	}
 
 	// Decode subframe residuals.
@@ -321,8 +345,7 @@ func (subframe *Subframe) decodeFIR(br *bits.Reader, bps uint) error {
 		if err != nil {
 			return unexpected(err)
 		}
-		sample := signExtend(x, bps)
-		subframe.Samples = append(subframe.Samples, sample)
+		subframe.appendSample(x, bps)
 	}
 
 	// 4 bits: (coefficients' precision in bits) - 1.
@@ -522,6 +545,18 @@ func (subframe *Subframe) decodeLPC(coeffs []int32, shift int32) error {
 	}
 	if subframe.NSamples != len(subframe.Samples) {
 		return fmt.Errorf("frame.Subframe.decodeLPC: subframe sample count mismatch; expected %d, got %d", subframe.NSamples, len(subframe.Samples))
+	}
+	if subframe.wide != nil {
+		// The prediction needs all 33 bits of the previous samples.
+		for i := subframe.Order; i < subframe.NSamples; i++ {
+			var sample int64
+			for j, c := range coeffs {
+				sample += int64(c) * subframe.wide[i-j-1]
+			}
+			residual := int64(subframe.Samples[i])
+			subframe.wide = append(subframe.wide, residual+sample>>uint(shift))
+		}
+		return nil
 	}
 	for i := subframe.Order; i < subframe.NSamples; i++ {
 		var sample int64
