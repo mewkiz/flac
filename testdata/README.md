@@ -22,6 +22,7 @@ The following testcase sounds have been released into the [public domain].
 * [243749.flac](http://freesound.org/people/unfa/sounds/243749/)
 * [256529.flac](http://freesound.org/people/tymorafarr/sounds/256529/)
 * [257344.flac](http://freesound.org/people/arseniiv/sounds/257344/)
+* 32bit-left_side.flac and 32bit-mid_side.flac - synthetic 32 bits-per-sample tones, encoded with FFmpeg
 
 *Note:* run `convert_to_verbatim.sh` to convert the above FLAC test files to verbatim encoding (used by the prediction analysis test case).
 

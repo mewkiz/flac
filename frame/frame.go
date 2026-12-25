@@ -153,7 +153,7 @@ func (frame *Frame) Parse() error {
 func (frame *Frame) Hash(md5sum hash.Hash) {
 	// Write decoded samples to a running MD5 hash.
 	bps := frame.BitsPerSample
-	var buf [3]byte
+	var buf [4]byte
 	if len(frame.Subframes) == 0 {
 		return
 	}
@@ -174,6 +174,12 @@ func (frame *Frame) Hash(md5sum hash.Hash) {
 				buf[0] = uint8(sample)
 				buf[1] = uint8(sample >> 8)
 				buf[2] = uint8(sample >> 16)
+				md5sum.Write(buf[:3])
+			case 25 <= bps && bps <= 32:
+				buf[0] = uint8(sample)
+				buf[1] = uint8(sample >> 8)
+				buf[2] = uint8(sample >> 16)
+				buf[3] = uint8(sample >> 24)
 				md5sum.Write(buf[:])
 			default:
 				log.Printf("frame.Frame.Hash: support for %d-bit sample size not yet implemented", bps)
@@ -336,7 +342,9 @@ func (frame *Frame) parseBitsPerSample(br *bits.Reader) error {
 	//    100: 16 bits-per-sample.
 	//    101: 20 bits-per-sample.
 	//    110: 24 bits-per-sample.
-	//    111: reserved.
+	//    111: 32 bits-per-sample.
+	//
+	// ref: https://www.rfc-editor.org/rfc/rfc9639.html#section-9.1.4
 	switch x {
 	case 0x0:
 		// 000: unknown bits-per-sample; get from StreamInfo.
@@ -355,9 +363,11 @@ func (frame *Frame) parseBitsPerSample(br *bits.Reader) error {
 	case 0x6:
 		// 110: 24 bits-per-sample.
 		frame.BitsPerSample = 24
+	case 0x7:
+		// 111: 32 bits-per-sample.
+		frame.BitsPerSample = 32
 	default:
 		// 011: reserved.
-		// 111: reserved.
 		return fmt.Errorf("frame.Frame.parseHeader: reserved sample size bit pattern (%03b)", x)
 	}
 	return nil
@@ -605,11 +615,15 @@ func (frame *Frame) Correlate() {
 		// 2 channels: mid, side; using inter-channel decorrelation.
 		mid := frame.Subframes[0].Samples
 		side := frame.Subframes[1].Samples
+		wide := frame.Subframes[1].wide
 		for i := range side {
 			// left = (2*mid + side)/2
 			// right = (2*mid - side)/2
-			m := mid[i]
-			s := side[i]
+			m := int64(mid[i])
+			s := int64(side[i])
+			if wide != nil {
+				s = wide[i]
+			}
 			m *= 2
 			// Notice that the integer division in mid = (left + right)/2 discards
 			// the least significant bit. It can be reconstructed however, since a
@@ -617,9 +631,13 @@ func (frame *Frame) Correlate() {
 			//
 			// ref: Data Compression: The Complete Reference (ch. 7, Decorrelation)
 			m |= s & 1
-			mid[i] = (m + s) / 2
-			side[i] = (m - s) / 2
+			mid[i] = int32((m + s) / 2)
+			side[i] = int32((m - s) / 2)
 		}
+	}
+	// The side channel has been replaced.
+	for _, subframe := range frame.Subframes {
+		subframe.wide = nil
 	}
 }
 
